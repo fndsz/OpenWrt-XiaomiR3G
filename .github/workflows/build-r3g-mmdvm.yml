@@ -131,7 +131,7 @@ jobs:
             || { echo "目标设备不是 Xiaomi Mi Router 3G，检查 $CONFIG_FILE"; exit 1; }
 
           fail=0
-          for p in mmdvm mmdvm-host libmmdvm mmdvm-luci mmdvm-cal \
+          for p in mmdvm mmdvm-host libmmdvm mmdvm-luci mmdvm-cal mmdvm-crossmode \
                    ysf-clients nxdn-clients p25-clients dapnet-gateway ircddb-gateway; do
             grep -q "^CONFIG_PACKAGE_$p=y" .config || { echo "::error::缺少核心包 $p"; fail=1; }
           done
