@@ -580,7 +580,7 @@ index 0000000..7abbe45
 ++	return false;
 ++}
 diff --git a/mmdvm-luci/luci-app-mmdvm/htdocs/luci-static/resources/mmdvm.css b/mmdvm-luci/luci-app-mmdvm/htdocs/luci-static/resources/mmdvm.css
-index ed197cf..69aad7a 100644
+index ed197cf..091ac50 100644
 --- a/mmdvm-luci/luci-app-mmdvm/htdocs/luci-static/resources/mmdvm.css
 +++ b/mmdvm-luci/luci-app-mmdvm/htdocs/luci-static/resources/mmdvm.css
 @@ -117,22 +117,22 @@ h2 { font-size: 16px;}
@@ -611,6 +611,31 @@ index ed197cf..69aad7a 100644
  }
  #livecall p {
      font-size: 3vw; text-align: left; margin: 1.8vw;
+@@ -193,3 +193,24 @@ h2 { font-size: 16px;}
+ 
+ @media screen and (orientation: landscape){
+ }
++
++/* ---- 首页顶部黄条：呼号与状态行不再顶出屏幕 ---- */
++.lh_detail_callsign p.callsign { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
++.lh_detail_callsign p, .lh_detail p { white-space:normal; overflow-wrap:anywhere; }
++.plaintext, .plaintext a { white-space:normal; overflow-wrap:anywhere; }
++
++/* ---- 手机端通联记录：7 列按比例排满屏宽，不再切列 ---- */
++@media screen and (max-width:560px){
++    #lh table, #localtx table { width:100%; table-layout:fixed; }
++    #lh td, #lh th, #localtx td, #localtx th {
++        padding:2px 2px; font-size:11px;
++        white-space:normal; overflow-wrap:anywhere; word-break:break-word;
++    }
++    #lh .c-mode, #localtx .c-mode { width:21%; }
++    #lh .c-target, #localtx .c-target { width:20%; }
++    #lh .c-cs, #localtx .c-cs { width:21%; }
++    #lh .c-src, #localtx .c-src { width:9%; }
++    #lh .c-dur, #localtx .c-dur { width:11%; }
++    #lh .c-loss, #localtx .c-loss { width:9%; }
++    #lh .c-ber, #localtx .c-ber { width:9%; }
++}
 diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/controller/mmdvm/public.lua b/mmdvm-luci/luci-app-mmdvm/luasrc/controller/mmdvm/public.lua
 index 1b268e5..1fa40e3 100644
 --- a/mmdvm-luci/luci-app-mmdvm/luasrc/controller/mmdvm/public.lua
@@ -677,12 +702,15 @@ index 7797a39..332cf93 100644
 \ No newline at end of file
 +end
 diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/dashboard.htm b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/dashboard.htm
-index dbd237c..23ac01c 100644
+index dbd237c..bfc7276 100644
 --- a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/dashboard.htm
 +++ b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/dashboard.htm
-@@ -8,7 +8,7 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+@@ -6,9 +6,9 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+ ]] 
+ -%>
  <%+header%>
- <link rel="stylesheet" href="<%=resource%>/mmdvm.css">
+-<link rel="stylesheet" href="<%=resource%>/mmdvm.css">
++<link rel="stylesheet" href="<%=resource%>/mmdvm.css?v=6.1">
  <div id="lh">
 -<% luci.template.render("mmdvm/lastheard", {lastheard = lastheard} ) %>
 +<% luci.template.render("mmdvm/lastheard", {} ) %>
@@ -809,7 +837,7 @@ index 59d4759..bef01ab 100644
 \ No newline at end of file
 +</div>
 diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lc.htm b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lc.htm
-index ebaf7b2..ed15986 100644
+index ebaf7b2..23d6b51 100644
 --- a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lc.htm
 +++ b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lc.htm
 @@ -2,21 +2,40 @@
@@ -845,7 +873,7 @@ index ebaf7b2..ed15986 100644
 +for k, _ in pairs(headlist) do
 +   table.insert(keys, k)
 +end
-+table.sort(keys, function(a,b) return a<b end)
++table.sort(keys, function(a,b) return tostring(a) < tostring(b) end)
  
 -        local user = luci.util.ubus("dmrid", "get_by_callsign", {callsign = callsign}) or {
 -            name="Unknown", country="Somewhere"
@@ -860,7 +888,7 @@ index ebaf7b2..ed15986 100644
 +        local lh = lastheard[i]
 +        local user = luci.util.ubus("dmrid", "get_user_by_uid", {uid = lh.callsign}) or { callsign="", name="_", country="_" }
 +        local target = lh.target
-+        if string.len(target) > 6 and tonumber(target) then
++        if target and string.len(tostring(target)) > 6 and tonumber(target) then
 +		local tobj = luci.util.ubus("dmrid", "get_callsign_by_uid", {uid = target}) or {callsign=target}
 +		target = tobj.callsign
 +	end
@@ -898,10 +926,10 @@ index ebaf7b2..ed15986 100644
 \ No newline at end of file
 +<% end %>
 diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lh.htm b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lh.htm
-index cf59d39..9a5dcb2 100644
+index cf59d39..40d5086 100644
 --- a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lh.htm
 +++ b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lh.htm
-@@ -2,20 +2,25 @@
+@@ -2,20 +2,22 @@
  Copyright 2019-2020 Michael BD7MQB <bd7mqb@qq.com>
  This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.0
  -%>
@@ -909,19 +937,24 @@ index cf59d39..9a5dcb2 100644
 +   local limit = limit or 25 -%>
  <table>
  <tr>
- 	<th class="auto-display"><%:Time%></th>
- 	<th class="auto-display2"><%:Mode%></th>
- 	<th class="auto-display3">M</th>
+-	<th class="auto-display"><%:Time%></th>
+-	<th class="auto-display2"><%:Mode%></th>
+-	<th class="auto-display3">M</th>
 -	<th><%:Callsign%></th>
- 	<th><%:Target%></th>
-+	<th><%:Callsign%></th>
-+	<th class="auto-display2"><%:ID%></th>
-+	<th class="auto-display"><%:Name%></th>
-+	<th class="auto-display"><%:Pos%></th>
- 	<th class="auto-display2"><%:Src%></th>
- 	<th><%:Dur%></th>
- 	<th><%:Loss%></th>
- 	<th><%:BER%></th>
+-	<th><%:Target%></th>
+-	<th class="auto-display2"><%:Src%></th>
+-	<th><%:Dur%></th>
+-	<th><%:Loss%></th>
+-	<th><%:BER%></th>
++	<th class="auto-display c-time"><%:Time%></th>
++	<th class="auto-display2 c-mode"><%:Mode%></th>
++	<th class="auto-display3 c-mode">M</th>
++	<th class="c-cs"><%:Callsign%></th>
++	<th class="c-target"><%:Target%></th>
++	<th class="auto-display2 c-src"><%:Src%></th>
++	<th class="c-dur"><%:Dur%></th>
++	<th class="c-loss"><%:Loss%></th>
++	<th class="c-ber"><%:BER%></th>
  </tr>
  <% for i, lh in ipairs(lastheard) do
 -if not localtx and i > 20 then
@@ -929,36 +962,88 @@ index cf59d39..9a5dcb2 100644
  	break
  end
  
-@@ -45,13 +50,22 @@ elseif lh.ber >= 2.0 and lh.ber <= 4.9 then
+@@ -45,33 +47,56 @@ elseif lh.ber >= 2.0 and lh.ber <= 4.9 then
  else
  	ber_color = "#f33"
  end
-+local user = luci.util.ubus("dmrid", "get_user_by_uid", {uid = lh.callsign}) or { callsign="", name="_", country="_" }
++
++-- 呼号解析：库里有就显示呼号，没有才退回 ID
++local uid = tostring(lh.callsign or "")
++local user = luci.util.ubus("dmrid", "get_user_by_uid", {uid = uid}) or {}
++local callsign = user.callsign
++if not callsign or callsign == "" or tostring(callsign) == uid then
++	local alt = luci.util.ubus("dmrid", "get_callsign_by_uid", {uid = uid}) or {}
++	if alt.callsign and alt.callsign ~= "" and tostring(alt.callsign) ~= uid then
++		callsign = alt.callsign
++	end
++end
++if not callsign or callsign == "" then
++	callsign = uid
++end
++
++-- 目标同理：长数字是私呼的另一个 ID，能翻成呼号就翻
 +local target = lh.target
-+if string.len(target)>6 and tonumber(target) then
-+	local tobj = luci.util.ubus("dmrid", "get_callsign_by_uid", {uid = target}) or {callsign=target}
-+	target = tobj.callsign
++if target and string.len(tostring(target)) > 6 and tonumber(target) then
++	local tobj = luci.util.ubus("dmrid", "get_callsign_by_uid", {uid = tostring(target)}) or {}
++	if tobj.callsign and tobj.callsign ~= "" and tostring(tobj.callsign) ~= tostring(target) then
++		target = tobj.callsign
++	end
 +end
  %>
  <tr>
- 	<td class="auto-display"><%=lh.timestamp%></td>
- 	<td class="auto-display2"><%=lh.mode%></td>
- 	<td class="auto-display3"><%=string.sub(lh.mode, 1, 1)%></td>
+-	<td class="auto-display"><%=lh.timestamp%></td>
+-	<td class="auto-display2"><%=lh.mode%></td>
+-	<td class="auto-display3"><%=string.sub(lh.mode, 1, 1)%></td>
 -	<td><a href="http://www.qrz.com/db/<%=lh.callsign%>" target="_blank"><%=lh.callsign%></a></td>
 -	<td><%=lh.target%></td>
-+	<td><%=target or lh.target%></td>
-+	<td><a href="http://www.qrz.com/db/<%=user.callsign or lh.callsign%>" target="_blank"><%=user.callsign or lh.callsign%></a></td>
-+	<td class="auto-display2"><%=lh.callsign%></td>
-+	<td class="auto-display"><%=user.name%></td>
-+	<td class="auto-display"><%=user.country%></td>
++	<td class="auto-display c-time"><%=lh.timestamp%></td>
++	<td class="auto-display2 c-mode"><%=lh.mode%></td>
++	<td class="auto-display3 c-mode"><%=string.sub(lh.mode or "-", 1, 1)%></td>
++	<td class="c-cs"><a href="http://www.qrz.com/db/<%=callsign%>" target="_blank"><%=callsign%></a></td>
++	<td class="c-target"><%=target or lh.target%></td>
  	<% if lh.source == "RF" then %>
- 	<td style="background:#1d1;" class="auto-display2">RF</td>
+-	<td style="background:#1d1;" class="auto-display2">RF</td>
++	<td style="background:#1d1;" class="auto-display2 c-src">RF</td>
  	<% else %>
+-	<td class="auto-display2"><%=lh.source%></td>
++	<td class="auto-display2 c-src"><%=lh.source%></td>
+ 	<% end %>
+ 	<% if not lh.duration then %>
+-	<td style="background:#f33;">TX</td><td></td><td></td>
++	<td class="c-dur" style="background:#f33;">TX</td><td class="c-loss"></td><td class="c-ber"></td>
+ 	<% elseif lh.duration == "SMS" then %>
+-	<td style="background:#1d1;">SMS</td><td></td><td></td>
++	<td class="c-dur" style="background:#1d1;">SMS</td><td class="c-loss"></td><td class="c-ber"></td>
+ 	<% else %>
+-		<td><%=lh.duration%></td>
++		<td class="c-dur"><%=lh.duration%></td>
+ 		<% if not loss_color then %>
+-		<td><%=lh.loss%>%</td>
++		<td class="c-loss"><%=lh.loss%>%</td>
+ 		<% else %>
+-		<td style="background:<%=loss_color%>;"><%=lh.loss%>%</td>
++		<td class="c-loss" style="background:<%=loss_color%>;"><%=lh.loss%>%</td>
+ 		<% end %>
+ 		<% if not ber_color then %>
+-		<td><%=lh.ber%>%</td>
++		<td class="c-ber"><%=lh.ber%>%</td>
+ 		<% else %>
+-		<td style="background:<%=ber_color%>;"><%=lh.ber%>%</td>
++		<td class="c-ber" style="background:<%=ber_color%>;"><%=lh.ber%>%</td>
+ 		<% end %>
+ 	<% end %>
+ </tr>
 diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/livecall.htm b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/livecall.htm
-index b2a2cb2..17e3266 100644
+index b2a2cb2..b54b892 100644
 --- a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/livecall.htm
 +++ b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/livecall.htm
-@@ -18,7 +18,7 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+@@ -13,12 +13,12 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+         html, body {touch-action: manipulation;}
+         </style>
+         <script type="text/javascript" src="<%=resource%>/luci.js"></script>
+-        <link rel="stylesheet" href="<%=resource%>/mmdvm.css">
++        <link rel="stylesheet" href="<%=resource%>/mmdvm.css?v=6.1">
+         <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" name="viewport" />
  	</head>
  	<body>
      <div id="lc">
@@ -974,6 +1059,19 @@ index b2a2cb2..17e3266 100644
 -</body>
 \ No newline at end of file
 +</body>
+diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/logread.htm b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/logread.htm
+index 7494170..ac91e9a 100644
+--- a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/logread.htm
++++ b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/logread.htm
+@@ -3,7 +3,7 @@ Copyright 2019-2020 Michael BD7MQB <bd7mqb@qq.com>
+ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.0
+ -%>
+ <%+header%>
+-<link rel="stylesheet" href="<%=resource%>/mmdvm.css">
++<link rel="stylesheet" href="<%=resource%>/mmdvm.css?v=6.1">
+ <script type="text/javascript">
+ //<![CDATA[
+ 	var pos = {pos:1};
 diff --git a/mmdvm-luci/luci-app-mmdvm/root/usr/sbin/dmrid.lua b/mmdvm-luci/luci-app-mmdvm/root/usr/sbin/dmrid.lua
 index cc2ad3b..2b14886 100755
 --- a/mmdvm-luci/luci-app-mmdvm/root/usr/sbin/dmrid.lua
