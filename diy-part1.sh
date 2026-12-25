@@ -38,6 +38,15 @@ fi
 git -C package/mmdvm apply "$PATCH_FILE"
 echo "    补丁已应用：libmmdvm / mmdvm-host / mmdvm-luci / dapnet-gateway"
 
+# 运行时修正是否一起进来了：模板兜底 + get_lh 的 pcall。
+# 少一个，说明补丁版本不对（或有人手工改过），直接在构建阶段拦下来。
+_VIEW=package/mmdvm/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm
+grep -q 'local lastheard = lastheard or {}'        "$_VIEW/lh.htm"          || { echo "!! lh.htm 缺少空列表兜底，补丁版本不对" >&2; exit 1; }
+grep -q 'llh.lh) or (type(llh)'                    "$_VIEW/lastheard.htm"   || { echo "!! lastheard.htm 缺少返回结构兼容" >&2; exit 1; }
+grep -q 'llh.lh) or (type(llh)'                    "$_VIEW/lc.htm"          || { echo "!! lc.htm 缺少返回结构兼容" >&2; exit 1; }
+grep -q 'pcall(get_lastheard)'                     package/mmdvm/mmdvm-luci/luci-app-mmdvm/root/usr/sbin/dmrid.lua || { echo "!! dmrid.lua 的 get_lh 没有 pcall" >&2; exit 1; }
+echo "    运行时修正已确认（模板兜底 + get_lh pcall）"
+
 # 补丁会给 mmdvm-host 加一个内层补丁 003-dmrlookup.patch，它只认一套源码：
 # Makefile 里 PKG_SOURCE_URL 指向 lazywalker/MMDVMHost 的 81ad9f0（2022 版，DMRLookup::load
 # 还是自己 fopen 读表）。一旦上游把版本挪到 g4klx 官方新代码（改用 UserDB 加载），
