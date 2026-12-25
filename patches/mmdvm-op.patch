@@ -696,11 +696,219 @@ index dbd237c..23ac01c 100644
 -<% luci.template.render("mmdvm/footer")%>
 \ No newline at end of file
 +<% luci.template.render("mmdvm/footer")%>
+diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lastheard.htm b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lastheard.htm
+index 59d4759..bef01ab 100644
+--- a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lastheard.htm
++++ b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lastheard.htm
+@@ -2,37 +2,46 @@
+ Copyright 2019-2020 Michael BD7MQB <bd7mqb@qq.com>
+ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.0
+ -%>
+-<%  if lastheard and #lastheard > 0 then %>
++<% local llh = luci.util.ubus("dmrid", "get_lastheard", {}) or {lh={}}
++local lastheard = (llh and llh.lh) or (type(llh) == "table" and #llh > 0 and llh) or {}
++local limit = (llh and llh.limit) or 25
++local headlist = {}
++if lastheard and #lastheard > 0 then
++  for i, lh in ipairs(lastheard) do
++     if i > limit then
++         break
++     end
++     if not headlist[lh.mode] then
++        headlist[lh.mode] = i
++     end
++  end
++end
++local keys = {}
++for k, _ in pairs(headlist) do
++   table.insert(keys, k)
++end
++table.sort(keys, function(a,b) return a<b end)
++
++if keys and #keys > 0 then %>
+ <table border="0">
+     <tr>
+         <th align="left"><div class="plaintext"><a href="<%=luci.dispatcher.build_url("mmdvm", "livecall")%>" class="item-content item-link">< <%:Live Caller%></a></div></th>
+         <th align="right" width="45%">
+-        <% 
+-        local lh = lastheard[1]
+-        local callsign = lh.callsign
+-
+-        if not tonumber(callsign) then 
+-            if string.find(callsign, "/") then
+-                callsign = string.sub(callsign, 1, string.find(callsign, "/")-1)
+-            elseif string.find(callsign, "-") then
+-                callsign = string.sub(callsign, 1, string.find(callsign, "-")-1)
+-            end
++            <div class="plaintext"><a href="https://hose.brandmeister.network" target="_blank" class="link external">Hoseline<i class="f7-icons">volume</i></a></div>
++        </th>
++    </tr>
++  <%
++    local mmdvm = require("luci.model.mmdvm")
++    for _, k in ipairs(keys) do
++        local i = headlist[k]
++        local lh = lastheard[i]
++        local user = luci.util.ubus("dmrid", "get_user_by_uid", {uid = lh.callsign}) or {callsign="", name="_", country="_" }
++	local target = lh.target
++	if string.len(target) > 6 and tonumber(target) then
++            local tobj = luci.util.ubus("dmrid", "get_callsign_by_uid", {uid = target}) or {callsign=target}
++            target = tobj.callsign
+         end
+-
+-        local user = luci.util.ubus("dmrid", "get_by_callsign", {callsign = callsign}) or {
+-            name="Unknown", country="Somewhere"
+-        }
+-
+-        if string.find(lh.mode, "DMR") then
+-            local tg = tonumber(string.sub(lh.target, 4))
+-            if tg and tg > 90 then
+-        %>
+-            <div class="plaintext"><a href="https://hose.brandmeister.network" target="_blank" class="link external">Hoseline<i class="f7-icons">volume</i></a></div>        <% 
+-            end
+-        end 
+         %>
+-        </th>
+-        </tr>
+     <tr>
+         <td class="lh_detail_callsign">
+             <p class="callsign"><%=user.callsign or lh.callsign%></p>
+@@ -44,14 +53,13 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+         </tr>
+     <tr>
+         <td class="lh_detail">
+-         <p><%:Src%>: <%=lh.source%> &nbsp;&nbsp; <%:Mode%>: <%=lh.mode%> &nbsp;&nbsp; <%:Target%>: <%=target or lh.target%></p>
++            <p><%:Src%>: <%=lh.source%> &nbsp;&nbsp; <%:Mode%>: <%=lh.mode%> &nbsp;&nbsp; <%:Target%>: <%=target or lh.target%></p>
+         </td>
+         <td class="lh_detail">
+         <p>
+         <% if lh.duration then %>
+         <p><%:Dur%>: <%=lh.duration%>s &nbsp;&nbsp; <%:Loss%>: <%="%0.1f" % {lh.loss} %>% &nbsp;&nbsp; <%:BER%>: <%="%0.1f" % {lh.ber}%>%</p>
+-        <% else 
+-            local mmdvm = require("luci.model.mmdvm")
++        <% else
+             local t = os.time() - mmdvm.s2t(lh.timestamp)
+         %>
+         <p><%:Dur%>: <%=t%>s &nbsp;&nbsp; <%:Transmiting ...%></p>
+@@ -59,14 +67,15 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+         </p>
+         </td>
+     </tr>
++    <% end %>
+ </table>
+ <% end %>
+ <h2><%:Gateway Activity%></h2>
+ <div id="lh">
+-<% luci.template.render("mmdvm/lh", {lastheard = lastheard} ) %>
++<% luci.template.render("mmdvm/lh", {lastheard = lastheard, limit=limit} ) %>
+ </div>
+ 
+ <h2><%:Local RF%></h2>
+ <div id="localtx">
+ <% luci.template.render("mmdvm/lh", {lastheard = lastheard, localtx = 1} ) %>
+-</div>
+\ No newline at end of file
++</div>
+diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lc.htm b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lc.htm
+index ebaf7b2..ed15986 100644
+--- a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lc.htm
++++ b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lc.htm
+@@ -2,21 +2,40 @@
+ Copyright 2019-2020 Michael BD7MQB <bd7mqb@qq.com>
+ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.0
+ -%>
+-<%  if lastheard and #lastheard > 0 then %>
+-<table id="livecall">
+-        <% 
+-        local uci   = require("luci.model.uci").cursor()
+-        local lh = lastheard[1]
+-        local callsign = lh.callsign
+-        if string.find(callsign, "/") then
+-            callsign = string.sub(callsign, 1, string.find(callsign, "/")-1)
+-        elseif string.find(callsign, "-") then
+-        callsign = string.sub(callsign, 1, string.find(callsign, "-")-1)
+-        end
++<% local llh = luci.util.ubus("dmrid", "get_lastheard", {}) or {lh={}}
++local lastheard = (llh and llh.lh) or (type(llh) == "table" and #llh > 0 and llh) or {}
++local limit = (llh and llh.limit) or 25
++local headlist = {}
++if lastheard and #lastheard > 0 then
++  for i, lh in ipairs(lastheard) do
++     if i > limit then
++         break
++     end
++     if not headlist[lh.mode] then
++        headlist[lh.mode] = i
++     end
++  end
++end
++local keys = {}
++for k, _ in pairs(headlist) do
++   table.insert(keys, k)
++end
++table.sort(keys, function(a,b) return a<b end)
+ 
+-        local user = luci.util.ubus("dmrid", "get_by_callsign", {callsign = callsign}) or {
+-            name="Unknown", country="Somewhere"
+-        }
++if keys and #keys > 0 then %>
++<table id="livecall">
++    <%
++    local uci   = require("luci.model.uci").cursor()
++    local mmdvm = require("luci.model.mmdvm")
++    for _, key in ipairs(keys) do
++        local i = headlist[key]
++        local lh = lastheard[i]
++        local user = luci.util.ubus("dmrid", "get_user_by_uid", {uid = lh.callsign}) or { callsign="", name="_", country="_" }
++        local target = lh.target
++        if string.len(target) > 6 and tonumber(target) then
++		local tobj = luci.util.ubus("dmrid", "get_callsign_by_uid", {uid = target}) or {callsign=target}
++		target = tobj.callsign
++	end
+ 
+         local modes = {
+             { name='DMR', status=(uci:get('mmdvm', 'DMR', 'Enable') == '1' and {'ON'} or {'OFF'})[1] },
+@@ -34,7 +53,7 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+     <tr>
+         <td>
+             <div id="back"><a href="<%=luci.dispatcher.build_url('mmdvm', 'dashboard')%>"><< </a></div>
+-            <label class="callsign"><%=callsign%></label>
++            <label class="callsign"><%=user.callsign or lh.callsign%></label>
+         </td>
+         <td width="40%">
+             <p><%=user.name or "_" %></p>
+@@ -51,17 +70,15 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+             </p>
+         </td>
+         <td>
+-        <p>
+         <% if lh.duration then %>
+ 	<p><%:Dur%>: <%=lh.duration%>s</p><p><%:Loss%>: <%="%0.1f" % {lh.loss} %>% &nbsp;&nbsp; <%:BER%>: <%="%0.1f" % {lh.ber}%>%</p>
+         <% else 
+-            local mmdvm = require("luci.model.mmdvm")
+             local t = os.time() - mmdvm.s2t(lh.timestamp)
+         %>
+ 	<p><%:Dur%> <%=t%>s</p><p><%:Transmiting ...%></p>
+         <% end %>
+-        </p>
+         </td>
+     </tr>
++    <% end %>
+ </table>
+-<% end %>
+\ No newline at end of file
++<% end %>
 diff --git a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lh.htm b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lh.htm
-index cf59d39..8d11b92 100644
+index cf59d39..9a5dcb2 100644
 --- a/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lh.htm
 +++ b/mmdvm-luci/luci-app-mmdvm/luasrc/view/mmdvm/lh.htm
-@@ -7,15 +7,18 @@ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.
+@@ -2,20 +2,25 @@
+ Copyright 2019-2020 Michael BD7MQB <bd7mqb@qq.com>
+ This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.0
+ -%>
++<% local lastheard = lastheard or {}
++   local limit = limit or 25 -%>
+ <table>
+ <tr>
  	<th class="auto-display"><%:Time%></th>
  	<th class="auto-display2"><%:Mode%></th>
  	<th class="auto-display3">M</th>
@@ -721,7 +929,7 @@ index cf59d39..8d11b92 100644
  	break
  end
  
-@@ -45,13 +48,22 @@ elseif lh.ber >= 2.0 and lh.ber <= 4.9 then
+@@ -45,13 +50,22 @@ elseif lh.ber >= 2.0 and lh.ber <= 4.9 then
  else
  	ber_color = "#f33"
  end
@@ -767,7 +975,7 @@ index b2a2cb2..17e3266 100644
 \ No newline at end of file
 +</body>
 diff --git a/mmdvm-luci/luci-app-mmdvm/root/usr/sbin/dmrid.lua b/mmdvm-luci/luci-app-mmdvm/root/usr/sbin/dmrid.lua
-index cc2ad3b..14e9a6d 100755
+index cc2ad3b..2b14886 100755
 --- a/mmdvm-luci/luci-app-mmdvm/root/usr/sbin/dmrid.lua
 +++ b/mmdvm-luci/luci-app-mmdvm/root/usr/sbin/dmrid.lua
 @@ -5,6 +5,10 @@
@@ -853,7 +1061,7 @@ index cc2ad3b..14e9a6d 100755
  
  local pid = tonumber(shell("cat /proc/self/stat | awk '{print $1}'")) or 0
  local function log(msg)
-@@ -91,39 +31,342 @@ local function log(msg)
+@@ -91,39 +31,346 @@ local function log(msg)
      conn:call("log", "write", {event = msg})
  end
  
@@ -1169,7 +1377,7 @@ index cc2ad3b..14e9a6d 100755
 +        if #lh >= 100 then
 +            break
 +        end
-+        local key = headlist[i].callsign .. "@" .. headlist[i].mode
++        local key = tostring(headlist[i].callsign) .. "@" .. tostring(headlist[i].mode)
 +        if calls[key] == nil then
 +            calls[key] = true
 +            table.insert(lh, headlist[i])
@@ -1180,7 +1388,11 @@ index cc2ad3b..14e9a6d 100755
 +
 +local function get_lh(req, msg)
 +   local result = {}
-+   result.lh = get_lastheard()
++   local ok, list = pcall(get_lastheard)
++   if not ok or type(list) ~= "table" then
++        list = {}
++   end
++   result.lh = list
 +   result.limit = 25
 +   conn:reply(req, result)
 +end
@@ -1222,7 +1434,7 @@ index cc2ad3b..14e9a6d 100755
      end
  
      conn:reply(req, result)
-@@ -131,7 +374,9 @@ end
+@@ -131,7 +378,9 @@ end
  
  local dmr_api = {
      dmrid = {
@@ -1233,7 +1445,7 @@ index cc2ad3b..14e9a6d 100755
      }
  }
  
-@@ -148,4 +393,4 @@ conn:add(dmr_api)
+@@ -148,4 +397,4 @@ conn:add(dmr_api)
  
  -- conn:listen(my_event)
  
